@@ -1,0 +1,77 @@
+name: Lara Research Audit v2
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/single-hop-audit-v2
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Project and security-boundary inventory
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Create audit output directory
+        run: mkdir -p research-output
+
+      - name: Record toolchain
+        run: |
+          {
+            xcodebuild -version
+            swift --version
+            uname -a
+          } | tee research-output/toolchain.txt
+
+      - name: Inspect Xcode project structure
+        run: |
+          xcodebuild -list -project lara.xcodeproj 2>&1 | tee research-output/xcode-project.txt
+
+      - name: Validate and record app entitlements
+        run: |
+          plutil -lint Config/lara.entitlements
+          plutil -p Config/lara.entitlements | tee research-output/entitlements.txt
+
+      - name: Inventory tracked source and dependency manifests
+        run: |
+          git ls-files | sort | tee research-output/tracked-files.txt
+          find . -maxdepth 4 \( -name 'Package.swift' -o -name 'Package.resolved' -o -name 'Podfile' -o -name '*.framework' -o -name '*.xcframework' -o -name '*.dylib' \) -print | sort | tee research-output/dependency-inventory.txt
+
+      - name: Write audit summary
+        run: |
+          {
+            echo '# Lara Research Audit v2'
+            echo
+            echo "Commit: $GITHUB_SHA"
+            echo
+            echo 'This workflow performs project/configuration inventory only. It does not compile, package, sign, or execute exploit code.'
+            echo
+            echo '## Review inputs'
+            echo '- Xcode project and scheme inventory'
+            echo '- App entitlement configuration'
+            echo '- Tracked source and dependency manifest inventory'
+            echo
+            echo '## Sandbox research track'
+            echo 'See docs/SANDBOX_RESEARCH_PLAN.md. The track is limited to public documentation, version/mitigation mapping, and defensive architecture analysis.'
+          } | tee research-output/summary.md
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: lara-research-audit-${{ github.run_number }}
+          path: research-output/
+          if-no-files-found: error
+          retention-days: 14
