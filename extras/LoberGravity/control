@@ -1,0 +1,9 @@
+Package: com.loberios.lobergravity
+Name: LoberGravity
+Version: 0.1.0-experimental
+Architecture: iphoneos-arm64
+Description: Shake to make SpringBoard icons fall and move with device gravity.
+Maintainer: @LoberiOS
+Author: @LoberiOS
+Section: Tweaks
+Depends: firmware (>= 15.0), mobilesubstrate
