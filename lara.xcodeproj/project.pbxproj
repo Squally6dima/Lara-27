@@ -89,6 +89,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				terminus-upstream/utils/file.c,
+				terminus-upstream/utils/process.c,
 			);
 			target = CC1C8B382F71DF9C00206982 /* lara */;
 		};
