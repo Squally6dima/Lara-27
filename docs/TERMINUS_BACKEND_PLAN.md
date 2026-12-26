@@ -36,6 +36,13 @@ Suggested responsibilities:
 - Lara's current README still advertises DarkSword-era firmware support. A dormant, fail-closed Objective-C adapter boundary exists in `lara/kexploit/terminus_backend.{h,m}`, but there is no linked upstream implementation, exact device profile, iOS 27 feature compatibility matrix, or hardware validation.
 - This branch contains adapter scaffolding and documentation only. It does not vendor upstream exploit code, add device offsets/profile data, or enable any exploit-dependent app behavior.
 
+## Current UI routing on terminus-research
+
+- The Settings choice displayed as `Hybrid · Terminus` routes the main Kernel Read/Write section to the Terminus adapter.
+- The legacy DarkSword, VFS, and SBX actions are not invoked by this selection.
+- The blocking unsupported-device startup alert is removed. Legacy initialization remains skipped on targets rejected by the existing compatibility check.
+- The adapter reports an unavailable/unsupported state without invoking KRW when upstream sources or an audited profile are absent.
+
 ## Next engineering milestone
 
-Implement the backend abstraction first, preserving the existing exploit path. Then add a Terminus adapter only against the upstream public API and an exact profile that has been independently validated on the physical target. Add unit tests for profile rejection, initialization failure, cleanup, and feature gating before enabling any UI actions.
+Vendor or link the official upstream implementation under its license, add an exact profile independently validated on the physical target, then add tests for profile rejection, initialization failure, cleanup, and feature gating before enabling any exploit-dependent Lara actions.

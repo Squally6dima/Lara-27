@@ -58,6 +58,11 @@ final class laramgr: ObservableObject {
     @Published var dsattempted: Bool = false
     @Published var dsfailed: Bool = false
     @Published var dsprogress: Double = 0.0
+    @Published var terminusrunning: Bool = false
+    @Published var terminusready: Bool = false
+    @Published var terminusattempted: Bool = false
+    @Published var terminusfailed: Bool = false
+    @Published var terminusStatusMessage: String = ""
     @Published var kernbase: UInt64 = 0
     @Published var kernslide: UInt64 = 0
     
@@ -91,6 +96,8 @@ final class laramgr: ObservableObject {
     
     @Published var showLogs: Bool = false
     
+    private let terminusBackend = LaraTerminusBackend()
+
     var sbProc: RemoteCall?
     var ytProc = RemoteCall(process: "youtube", useMigFilterBypass: false)
     
@@ -161,6 +168,34 @@ final class laramgr: ObservableObject {
         }
     }
     
+    func terminusinit(completion: ((Bool) -> Void)? = nil) {
+        guard !terminusrunning, !terminusready else { return }
+
+        terminusrunning = true
+        terminusattempted = true
+        terminusfailed = false
+        terminusStatusMessage = "Checking the exact device/build profile..."
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+
+            // The Objective-C adapter fails closed while the official upstream
+            // source and an independently validated profile are absent.
+            let success = self.terminusBackend.initializeBackend()
+            let detail = self.terminusBackend.lastError
+                ?? (success ? "Terminus initialized." : "Terminus initialization did not complete.")
+
+            DispatchQueue.main.async {
+                self.terminusrunning = false
+                self.terminusready = success
+                self.terminusfailed = !success
+                self.terminusStatusMessage = detail
+                self.logmsg("[Terminus] " + detail)
+                completion?(success)
+            }
+        }
+    }
+
     func logmsg(_ message: String) {
         DispatchQueue.main.async {
             self.log += message + "\n"

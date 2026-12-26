@@ -55,7 +55,7 @@ struct ContentView: View {
     
     private var AlertsSection: some View {
         Section {
-            if !mgr.hasOffsets {
+            if selectedmethod != .hybrid && !mgr.hasOffsets {
                 PlainAlert(title: "No offsets found!", icon: "exclamationmark.triangle.fill", text: "Kernelcache offsets are missing. Click \"Run Exploit\" and then fetch the offsets.")
             }
         }
@@ -63,120 +63,127 @@ struct ContentView: View {
     
     private var KRWSection: some View {
         Section {
-            LabeledContent(content: {
-                if mgr.dsready {
-                    Image(systemName: "checkmark.circle")
-                } else if mgr.dsrunning {
-                    HStack {
-                        Text("\(Int(mgr.dsprogress * 100))%")
-                        ProgressView()
-                    }
-                } else if mgr.dsattempted && mgr.dsfailed {
-                    Image(systemName: "xmark.circle")
-                }
-            }) {
-                Button("Run Exploit", action: {
-                    offsets_init()
-                    mgr.run()
-                })
-                .disabled(mgr.dsready || mgr.dsrunning || isdebugged())
-            }
-            
-            if !mgr.hasOffsets {
-                Button {
-                    guard !dlingkcache else { return }
-                    dlingkcache = true
-
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let fetched = fetchkcache()
-
-                        if fetched {
-                            let dlkc = dlkcache()
-                            DispatchQueue.main.async {
-                                mgr.hasOffsets = dlkc
-                                dlingkcache = false
-                            }
-                            return
-                        }
-
-                        DispatchQueue.main.async {
-                            mgr.hasOffsets = false
-                            dlingkcache = false
-                        }
-                    }
-                } label: {
-                    if dlingkcache {
+            if selectedmethod == .hybrid {
+                LabeledContent(content: {
+                    if mgr.terminusready {
+                        Image(systemName: "checkmark.circle")
+                            .foregroundColor(.green)
+                    } else if mgr.terminusrunning {
                         HStack {
-                            Text("Fetching Kernelcache...")
-                            Spacer()
+                            Text("Initializing...")
                             ProgressView()
                         }
-                    } else {
-                        Text("Fetch Kernelcache")
+                    } else if mgr.terminusattempted && mgr.terminusfailed {
+                        Image(systemName: "xmark.circle")
+                            .foregroundColor(.red)
                     }
+                }) {
+                    Text("Terminus Kernel R/W")
                 }
-                .disabled(dlingkcache || !mgr.dsready)
+
+                Button("Initialize Terminus", action: {
+                    mgr.terminusinit()
+                })
+                .disabled(mgr.terminusready || mgr.terminusrunning)
+
+                Text(mgr.terminusStatusMessage.isEmpty
+                     ? "Hybrid selects the Terminus backend. Initialization remains fail-closed until the official upstream code and an exact validated device/build profile are included."
+                     : mgr.terminusStatusMessage)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
             } else {
-                if selectedmethod == .hybrid {
-                    LabeledContent(content: {
-                        if mgr.vfsready && mgr.sbxready {
-                            Image(systemName: "checkmark.circle")
-                        } else if mgr.vfsrunning || mgr.sbxrunning {
-                            HStack {
-                                Text("Running...")
-                                ProgressView()
-                            }
-                        } else if (mgr.vfsattempted && mgr.vfsfailed) || (mgr.sbxattempted && mgr.sbxfailed) {
-                            Image(systemName: "xmark.circle")
+                LabeledContent(content: {
+                    if mgr.dsready {
+                        Image(systemName: "checkmark.circle")
+                    } else if mgr.dsrunning {
+                        HStack {
+                            Text("\(Int(mgr.dsprogress * 100))%")
+                            ProgressView()
                         }
-                    }) {
-                        Button("Initialize System", action: {
-                            mgr.vfsinit()
-                            mgr.sbxescape()
-                        })
-                        .disabled(!mgr.hasOffsets || !mgr.dsready || mgr.vfsrunning || mgr.sbxrunning || (mgr.vfsready && mgr.sbxready))
+                    } else if mgr.dsattempted && mgr.dsfailed {
+                        Image(systemName: "xmark.circle")
                     }
+                }) {
+                    Button("Run Exploit", action: {
+                        offsets_init()
+                        mgr.run()
+                    })
+                    .disabled(mgr.dsready || mgr.dsrunning || isdebugged())
                 }
-                
-                // initalize vfs
-                if selectedmethod == .vfs {
-                    LabeledContent(content: {
-                        if mgr.vfsready {
-                            Image(systemName: "checkmark.circle")
-                        } else if mgr.vfsrunning {
+
+                if !mgr.hasOffsets {
+                    Button {
+                        guard !dlingkcache else { return }
+                        dlingkcache = true
+
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let fetched = fetchkcache()
+
+                            if fetched {
+                                let dlkc = dlkcache()
+                                DispatchQueue.main.async {
+                                    mgr.hasOffsets = dlkc
+                                    dlingkcache = false
+                                }
+                                return
+                            }
+
+                            DispatchQueue.main.async {
+                                mgr.hasOffsets = false
+                                dlingkcache = false
+                            }
+                        }
+                    } label: {
+                        if dlingkcache {
                             HStack {
-                                Text("\(Int(mgr.dsprogress * 100))%")
+                                Text("Fetching Kernelcache...")
+                                Spacer()
                                 ProgressView()
                             }
-                        } else if mgr.vfsattempted && mgr.vfsfailed {
-                            Image(systemName: "xmark.circle")
+                        } else {
+                            Text("Fetch Kernelcache")
                         }
-                    }) {
-                        Button("Initialize VFS", action: {
-                            mgr.vfsinit()
-                        })
-                        .disabled(!mgr.dsready || mgr.vfsready || mgr.vfsrunning || isdebugged())
                     }
-                }
-                
-                // escape sandbox
-                if selectedmethod == .sbx {
-                    LabeledContent(content: {
-                        if mgr.sbxready {
-                            Image(systemName: "checkmark.circle")
-                        } else if mgr.sbxrunning {
-                            HStack {
-                                Text("Running...")
-                                ProgressView()
+                    .disabled(dlingkcache || !mgr.dsready)
+                } else {
+                    if selectedmethod == .vfs {
+                        LabeledContent(content: {
+                            if mgr.vfsready {
+                                Image(systemName: "checkmark.circle")
+                            } else if mgr.vfsrunning {
+                                HStack {
+                                    Text("\(Int(mgr.vfsprogress * 100))%")
+                                    ProgressView()
+                                }
+                            } else if mgr.vfsattempted && mgr.vfsfailed {
+                                Image(systemName: "xmark.circle")
                             }
-                        } else if mgr.sbxattempted && mgr.sbxfailed {
-                            Image(systemName: "xmark.circle")
+                        }) {
+                            Button("Initialize VFS", action: {
+                                mgr.vfsinit()
+                            })
+                            .disabled(!mgr.dsready || mgr.vfsready || mgr.vfsrunning || isdebugged())
                         }
-                    }) {
-                        Button("Escape Sandbox", action: {
-                            mgr.sbxescape()
-                        })
-                        .disabled(!mgr.dsready || mgr.sbxready || mgr.sbxrunning || isdebugged())
+                    }
+
+                    if selectedmethod == .sbx {
+                        LabeledContent(content: {
+                            if mgr.sbxready {
+                                Image(systemName: "checkmark.circle")
+                            } else if mgr.sbxrunning {
+                                HStack {
+                                    Text("Running...")
+                                    ProgressView()
+                                }
+                            } else if mgr.sbxattempted && mgr.sbxfailed {
+                                Image(systemName: "xmark.circle")
+                            }
+                        }) {
+                            Button("Escape Sandbox", action: {
+                                mgr.sbxescape()
+                            })
+                            .disabled(!mgr.dsready || mgr.sbxready || mgr.sbxrunning || isdebugged())
+                        }
                     }
                 }
             }
@@ -188,10 +195,11 @@ struct ContentView: View {
             }
         }
     }
-    
+
     private var RCSection: some View {
         Group {
-            #if !DISABLE_REMOTECALL
+            if selectedmethod != .hybrid {
+                #if !DISABLE_REMOTECALL
             Section {
                 // init remotecall
                 LabeledContent(content: {
@@ -253,7 +261,8 @@ struct ContentView: View {
                 }
                 .font(.footnote)
             }
-            #endif
+                #endif
+            }
         }
     }
     

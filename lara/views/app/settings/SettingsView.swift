@@ -13,6 +13,14 @@ enum method: String, CaseIterable {
     case vfs = "VFS"
     case sbx = "SBX"
     case hybrid = "Hybrid"
+
+    var displayName: String {
+        switch self {
+        case .vfs: return "VFS"
+        case .sbx: return "SBX"
+        case .hybrid: return "Hybrid · Terminus"
+        }
+    }
 }
 
 enum fmAppsDisplayMode: String, CaseIterable {
@@ -58,17 +66,22 @@ struct SettingsView: View {
                     NavigationLink("Credits", destination: CreditsView())
                 }
                 
-                Section(header: HeaderLabel(text: "Exploit", icon: "ant")) {
+                Section(header: HeaderLabel(text: "Exploit", icon: "ant"),
+                        footer: Text(selectedMethod == .hybrid
+                                     ? "Hybrid routes through Terminus. Initialization remains fail-closed until the upstream implementation and exact device/build profile are validated."
+                                     : "VFS and SBX continue to use Lara's existing legacy backend.")) {
                     Picker("", selection: $selectedMethod) {
                         ForEach(method.allCases, id: \.self) { method in
-                            Text(method.rawValue).tag(method)
+                            Text(method.displayName).tag(method)
                         }
                     }
                     .pickerStyle(.segmented)
-                    
-                    NavigationLink("Modify Offsets", destination: OffsetManagementView())
+
+                    if selectedMethod != .hybrid {
+                        NavigationLink("Modify Offsets", destination: OffsetManagementView())
+                    }
                 }
-                
+
                 // kernelcache
                 Section {
                     if !mgr.hasOffsets {
