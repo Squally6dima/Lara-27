@@ -8,6 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)registerListView:(UIView *)listView;
 - (void)unregisterListView:(UIView *)listView;
 - (void)toggleGravity;
+- (void)shutdown;
 
 @end
 

@@ -6,20 +6,24 @@ A standalone rootless SpringBoard tweak experiment for the falling-icons effect.
 
 - Shake the iPhone while the Home Screen is in the foreground to enable gravity.
 - Tilt the device to move the icons.
-- Shake again to restore the saved transforms.
+- Icons collide with one another and the page edges with damped bounce.
+- Shake again to restore the saved transforms with a spring animation.
+- Leaving SpringBoard's active state stops the effect and restores the icons.
 - The tweak does not start physics automatically at boot or respring.
 - It changes only icon-view transforms; it does not edit icon layout files or the on-disk icon arrangement.
 
+## Physics model
+
+The experiment uses Core Motion gravity, frame-time integration, air damping, a speed cap, page-edge restitution, and pairwise circular collision resolution. Collision bounds approximate each icon view with a circle; this is a lightweight first physics model, not a full rigid-body engine.
+
 ## Build
 
-Requires Theos, an iOS SDK, `$THEOS`, and `ldid`.
+Requires Theos, an iOS SDK, THEOS, and ldid.
 
-```sh
-cd extras/LoberGravity
-make package
-```
+    cd extras/LoberGravity
+    make package
 
-The rootless package is written to `packages/`. Do not use `make do` or install automatically from CI.
+The rootless package is written to packages/. Do not use make do or install automatically from CI.
 
 ## Compatibility status
 

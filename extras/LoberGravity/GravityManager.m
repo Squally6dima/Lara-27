@@ -35,6 +35,10 @@
 @property (nonatomic, strong) NSMapTable<UIView *, LGPageState *> *pages;
 @property (nonatomic, assign, getter=isActive) BOOL active;
 @property (nonatomic, assign) CFTimeInterval lastTick;
+- (void)constrainState:(LGIconState *)state toBounds:(CGRect)bounds restitution:(CGFloat)restitution;
+- (void)resolveCollisionsForPage:(LGPageState *)page;
+- (void)applicationWillResignActive:(NSNotification *)notification;
+- (void)applicationWillTerminate:(NSNotification *)notification;
 @end
 
 @implementation LGGravityManager
@@ -53,8 +57,23 @@
     if (self) {
         _motionManager = [CMMotionManager new];
         _pages = [NSMapTable weakToStrongObjectsMapTable];
+
+        NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+        [center addObserver:self
+                   selector:@selector(applicationWillResignActive:)
+                       name:UIApplicationWillResignActiveNotification
+                     object:nil];
+        [center addObserver:self
+                   selector:@selector(applicationWillTerminate:)
+                       name:UIApplicationWillTerminateNotification
+                     object:nil];
     }
     return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.motionManager stopDeviceMotionUpdates];
 }
 
 - (void)onMain:(dispatch_block_t)block {
@@ -63,6 +82,16 @@
     } else {
         dispatch_async(dispatch_get_main_queue(), block);
     }
+}
+
+- (void)applicationWillResignActive:(NSNotification *)notification {
+    if (self.isActive) {
+        [self stopGravity];
+    }
+}
+
+- (void)applicationWillTerminate:(NSNotification *)notification {
+    [self shutdown];
 }
 
 - (void)registerListView:(UIView *)listView {
@@ -106,8 +135,13 @@
     UIView *listView = page.listView;
     if (!listView) return;
 
-    // Keep existing states so repeated SpringBoard layout passes do not
-    // reset an icon while the effect is active.
+    for (NSInteger index = (NSInteger)page.icons.count - 1; index >= 0; index--) {
+        UIView *view = page.icons[(NSUInteger)index].view;
+        if (!view || view.superview != listView) {
+            [page.icons removeObjectAtIndex:(NSUInteger)index];
+        }
+    }
+
     NSHashTable<UIView *> *knownViews = [NSHashTable weakObjectsHashTable];
     for (LGIconState *state in page.icons) {
         if (state.view) [knownViews addObject:state.view];
@@ -195,27 +229,131 @@
     NSLog(@"[LoberGravity] Gravity enabled. Shake again to restore icons.");
 }
 
+- (void)constrainState:(LGIconState *)state toBounds:(CGRect)bounds restitution:(CGFloat)restitution {
+    CGFloat halfWidth = state.size.width * 0.5;
+    CGFloat halfHeight = state.size.height * 0.5;
+
+    CGFloat minX = CGRectGetMinX(bounds) + halfWidth - state.baseCenter.x;
+    CGFloat maxX = CGRectGetMaxX(bounds) - halfWidth - state.baseCenter.x;
+    CGFloat minY = CGRectGetMinY(bounds) + halfHeight - state.baseCenter.y;
+    CGFloat maxY = CGRectGetMaxY(bounds) - halfHeight - state.baseCenter.y;
+
+    if (minX > maxX) minX = maxX = CGRectGetMidX(bounds) - state.baseCenter.x;
+    if (minY > maxY) minY = maxY = CGRectGetMidY(bounds) - state.baseCenter.y;
+
+    if (state.offset.x < minX) {
+        state.offset.x = minX;
+        state.velocity.x = fabs(state.velocity.x) * restitution;
+    } else if (state.offset.x > maxX) {
+        state.offset.x = maxX;
+        state.velocity.x = -fabs(state.velocity.x) * restitution;
+    }
+
+    if (state.offset.y < minY) {
+        state.offset.y = minY;
+        state.velocity.y = fabs(state.velocity.y) * restitution;
+    } else if (state.offset.y > maxY) {
+        state.offset.y = maxY;
+        state.velocity.y = -fabs(state.velocity.y) * restitution;
+    }
+}
+
+- (void)resolveCollisionsForPage:(LGPageState *)page {
+    NSArray<LGIconState *> *states = page.icons;
+    const CGFloat collisionRestitution = 0.30;
+    const CGFloat separationSlop = 0.35;
+
+    for (NSUInteger first = 0; first < states.count; first++) {
+        LGIconState *a = states[first];
+        UIView *viewA = a.view;
+        if (!viewA || viewA.hidden || viewA.alpha < 0.05) continue;
+
+        CGFloat radiusA = MIN(a.size.width, a.size.height) * 0.38;
+        if (radiusA <= 0.0) continue;
+
+        for (NSUInteger second = first + 1; second < states.count; second++) {
+            LGIconState *b = states[second];
+            UIView *viewB = b.view;
+            if (!viewB || viewB.hidden || viewB.alpha < 0.05) continue;
+
+            CGFloat radiusB = MIN(b.size.width, b.size.height) * 0.38;
+            if (radiusB <= 0.0) continue;
+
+            CGPoint centerA = CGPointMake(a.baseCenter.x + a.offset.x,
+                                          a.baseCenter.y + a.offset.y);
+            CGPoint centerB = CGPointMake(b.baseCenter.x + b.offset.x,
+                                          b.baseCenter.y + b.offset.y);
+            CGFloat dx = centerB.x - centerA.x;
+            CGFloat dy = centerB.y - centerA.y;
+            CGFloat distanceSquared = dx * dx + dy * dy;
+            CGFloat minimumDistance = radiusA + radiusB;
+
+            if (distanceSquared >= minimumDistance * minimumDistance) continue;
+
+            CGFloat distance = sqrt(MAX(distanceSquared, 0.0));
+            CGPoint normal = CGPointZero;
+            if (distance > 0.001) {
+                normal = CGPointMake(dx / distance, dy / distance);
+            } else {
+                normal = CGPointMake(1.0, 0.0);
+            }
+
+            CGFloat inverseMassA = 1.0 / MAX(1.0, a.size.width * a.size.height);
+            CGFloat inverseMassB = 1.0 / MAX(1.0, b.size.width * b.size.height);
+            CGFloat inverseMassSum = inverseMassA + inverseMassB;
+            CGFloat penetration = minimumDistance - distance;
+            CGFloat correction = (MAX(0.0, penetration - separationSlop) / inverseMassSum) * 0.82;
+
+            a.offset = CGPointMake(a.offset.x - normal.x * correction * inverseMassA,
+                                   a.offset.y - normal.y * correction * inverseMassA);
+            b.offset = CGPointMake(b.offset.x + normal.x * correction * inverseMassB,
+                                   b.offset.y + normal.y * correction * inverseMassB);
+
+            CGFloat relativeNormalVelocity =
+                (b.velocity.x - a.velocity.x) * normal.x +
+                (b.velocity.y - a.velocity.y) * normal.y;
+
+            if (relativeNormalVelocity < 0.0) {
+                CGFloat impulse = -(1.0 + collisionRestitution) *
+                                  relativeNormalVelocity / inverseMassSum;
+                a.velocity = CGPointMake(a.velocity.x - impulse * inverseMassA * normal.x,
+                                         a.velocity.y - impulse * inverseMassA * normal.y);
+                b.velocity = CGPointMake(b.velocity.x + impulse * inverseMassB * normal.x,
+                                         b.velocity.y + impulse * inverseMassB * normal.y);
+            }
+        }
+    }
+}
+
 - (void)stepWithGravity:(CMAcceleration)gravity deltaTime:(NSTimeInterval)dt {
     const CGFloat acceleration = 1050.0;
-    const CGFloat bounce = 0.42;
+    const CGFloat edgeBounce = 0.42;
     const CGFloat friction = pow(0.985, dt * 60.0);
     const CGFloat maxSpeed = 2600.0;
 
     for (LGPageState *page in self.pages.objectEnumerator) {
         UIView *listView = page.listView;
-        if (!listView.window) continue;
+        if (!listView || !listView.window || listView.hidden || listView.alpha < 0.05) continue;
+
+        CGRect visibleRect = [listView convertRect:listView.bounds toView:listView.window];
+        if (!CGRectIntersectsRect(visibleRect, listView.window.bounds)) continue;
+
+        for (NSInteger index = (NSInteger)page.icons.count - 1; index >= 0; index--) {
+            UIView *view = page.icons[(NSUInteger)index].view;
+            if (!view || view.superview != listView) {
+                [page.icons removeObjectAtIndex:(NSUInteger)index];
+            }
+        }
 
         CGRect bounds = listView.bounds;
         for (LGIconState *state in page.icons) {
             UIView *view = state.view;
-            if (!view || view.superview != listView) continue;
+            if (!view || view.hidden || view.alpha < 0.05) continue;
 
             CGPoint velocity = state.velocity;
             CGPoint offset = state.offset;
 
             velocity.x += gravity.x * acceleration * dt;
-            // Core Motion reports gravity in device coordinates; invert Y
-            // to make the visible effect follow the screen's vertical axis.
             velocity.y += -gravity.y * acceleration * dt;
 
             velocity.x *= friction;
@@ -231,33 +369,20 @@
             offset.x += velocity.x * dt;
             offset.y += velocity.y * dt;
 
-            CGFloat halfWidth = state.size.width * 0.5;
-            CGFloat halfHeight = state.size.height * 0.5;
-            CGFloat minX = CGRectGetMinX(bounds) + halfWidth - state.baseCenter.x;
-            CGFloat maxX = CGRectGetMaxX(bounds) - halfWidth - state.baseCenter.x;
-            CGFloat minY = CGRectGetMinY(bounds) + halfHeight - state.baseCenter.y;
-            CGFloat maxY = CGRectGetMaxY(bounds) - halfHeight - state.baseCenter.y;
-
-            if (offset.x < minX) {
-                offset.x = minX;
-                velocity.x = fabs(velocity.x) * bounce;
-            } else if (offset.x > maxX) {
-                offset.x = maxX;
-                velocity.x = -fabs(velocity.x) * bounce;
-            }
-
-            if (offset.y < minY) {
-                offset.y = minY;
-                velocity.y = fabs(velocity.y) * bounce;
-            } else if (offset.y > maxY) {
-                offset.y = maxY;
-                velocity.y = -fabs(velocity.y) * bounce;
-            }
-
             state.offset = offset;
             state.velocity = velocity;
+            [self constrainState:state toBounds:bounds restitution:edgeBounce];
+        }
 
-            CGAffineTransform translation = CGAffineTransformMakeTranslation(offset.x, offset.y);
+        [self resolveCollisionsForPage:page];
+
+        for (LGIconState *state in page.icons) {
+            UIView *view = state.view;
+            if (!view || view.superview != listView) continue;
+
+            [self constrainState:state toBounds:bounds restitution:edgeBounce];
+            CGAffineTransform translation =
+                CGAffineTransformMakeTranslation(state.offset.x, state.offset.y);
             view.transform = CGAffineTransformConcat(state.baseTransform, translation);
         }
     }
@@ -274,6 +399,17 @@
     }
 
     NSLog(@"[LoberGravity] Gravity disabled; icon transforms restored.");
+}
+
+- (void)shutdown {
+    [self onMain:^{
+        self.active = NO;
+        [self.motionManager stopDeviceMotionUpdates];
+
+        for (LGPageState *page in self.pages.objectEnumerator) {
+            [self restorePage:page animated:NO];
+        }
+    }];
 }
 
 - (void)restorePage:(LGPageState *)page animated:(BOOL)animated {

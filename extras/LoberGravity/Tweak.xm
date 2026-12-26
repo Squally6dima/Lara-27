@@ -44,19 +44,23 @@
         Class listClass = objc_getClass("SBIconListView");
         Class homeWindowClass = objc_getClass("SBHomeScreenWindow");
 
-        // Do not install hooks unless both expected runtime entry points exist.
-        // This is a conservative compatibility check, not proof of iOS 27 support.
         BOOL hasLayoutHook = listClass &&
             class_getInstanceMethod(listClass, @selector(layoutIconsNow)) != NULL;
         BOOL hasShakeHook = homeWindowClass &&
             class_getInstanceMethod(homeWindowClass, @selector(motionEnded:withEvent:)) != NULL;
 
         if (!hasLayoutHook || !hasShakeHook) {
-            NSLog(@"[LoberGravity] Required SpringBoard methods were not found; tweak stays inactive.");
+            NSLog(@"[LoberGravity] Required SpringBoard entry points were not found; tweak stays inactive.");
             return;
         }
 
         %init(LoberGravityHooks);
         NSLog(@"[LoberGravity] Hooks installed; shake on the Home Screen to toggle gravity.");
+    }
+}
+
+%dtor {
+    @autoreleasepool {
+        [[LGGravityManager sharedManager] shutdown];
     }
 }
