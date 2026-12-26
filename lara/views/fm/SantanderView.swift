@@ -25,7 +25,7 @@ struct SantanderView: View {
     }
 
     private var writevfs: Bool {
-        selectedmethod != .sbx
+        selectedmethod == .vfs
     }
 
     private var ready: Bool {
