@@ -87,7 +87,7 @@ struct ContentView: View {
                 .disabled(mgr.terminusready || mgr.terminusrunning)
 
                 Text(mgr.terminusStatusMessage.isEmpty
-                     ? "Hybrid selects the Terminus backend. Initialization remains fail-closed until the official upstream code and an exact validated device/build profile are included."
+                     ? "Terminus uses the upstream ANE/KPF backend for sandbox file access on supported iOS 27 builds. KPF and HWX checks reject unsupported layouts. Hybrid does not grant root ownership changes."
                      : mgr.terminusStatusMessage)
                     .font(.footnote)
                     .foregroundColor(.secondary)
