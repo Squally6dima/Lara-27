@@ -96,16 +96,10 @@ struct lara: App {
                 IconThemeFixupView()
             }
             .onAppear {
-                if !isunsupported() {
-                    init_offsets()
-                    offsets_init()
-                    iconthememgr.startPendingFixupIfPossible()
-                    // beautiful name root
-                    // thanks
-                    mgr.hasOffsets = emergencyfixfunctiontobereplacedlateronquestionmark()
-                } else {
-                    Alertinator.shared.alert(title: "This device is not supported!", body: "We apologize, but this device is currently not supported by Lara. Possible reasons: \n- You are on an unsupported iOS version (Supported: iOS 16.0 - iOS 18.7.1, iOS 26.0 - iOS 26.0.1) \n- Your device has MIE (A19+ or M5+) \n- A debugger is attached.", actionLabel: "Exit App", action: { exitinator() })
-                }
+                prepareSelectedBackend()
+            }
+            .onChange(of: selectedMethod) { _ in
+                prepareSelectedBackend()
             }
             .onChange(of: scenephase, perform: handleScenePhase)
             .onChange(of: mgr.sbxready) { ready in
@@ -116,6 +110,29 @@ struct lara: App {
         }
     }
     
+    private func prepareSelectedBackend() {
+        // Hybrid is now the Terminus route. Do not initialize the legacy
+        // DarkSword offsets or VFS/SBX path for this selection.
+        if selectedMethod == .hybrid {
+            mgr.hasOffsets = false
+            mgr.logmsg("[Lara] Hybrid selected: routing to Terminus. Legacy initialization skipped.")
+            return
+        }
+
+        // Unsupported legacy targets should leave the app usable rather than
+        // presenting a blocking alert or terminating the process.
+        guard !isunsupported() else {
+            mgr.hasOffsets = false
+            mgr.logmsg("[Lara] Legacy VFS/SBX backend is unavailable on this target. The app remains open.")
+            return
+        }
+
+        init_offsets()
+        offsets_init()
+        iconthememgr.startPendingFixupIfPossible()
+        mgr.hasOffsets = emergencyfixfunctiontobereplacedlateronquestionmark()
+    }
+
     private func handleScenePhase(_ phase: ScenePhase) {
         switch phase {
         case .inactive, .background:

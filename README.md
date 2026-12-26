@@ -138,3 +138,14 @@ Important Notes:
 
 <br> 
 <div align="center">a beautiful kexploit ❤️</div>
+
+
+## Terminus backend (experimental)
+
+On the `terminus-research` branch, the Settings option `Hybrid · Terminus` routes to a dedicated Terminus status/action instead of the legacy DarkSword + VFS/SBX flow. The unsupported-device startup alert is removed; unsupported legacy targets can still open the app, while legacy initialization remains gated.
+
+**The Terminus backend is still fail-closed and is not yet a working iOS 27 exploit integration.** This branch does not yet vendor/link the official upstream Terminus implementation or an independently validated `iPhone15,3 / 24A446` profile. The Initialize Terminus action reports this state and returns safely; it does not pretend kernel read/write is available.
+
+Terminus is a kernel read/write primitive, not a complete jailbreak or bootstrap. Do not enable exploit-dependent Lara features until the upstream implementation, exact profile, device read/write/restore proof, and cleanup have been validated.
+
+Upstream: https://github.com/Revealer-team/Terminus
