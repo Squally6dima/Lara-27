@@ -174,13 +174,13 @@ final class laramgr: ObservableObject {
         terminusrunning = true
         terminusattempted = true
         terminusfailed = false
-        terminusStatusMessage = "Checking the exact device/build profile..."
+        terminusStatusMessage = "Checking the supported device/build and upstream Terminus requirements..."
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
 
-            // The Objective-C adapter fails closed while the official upstream
-            // source and an independently validated profile are absent.
+            // The adapter checks the upstream-supported build family. The upstream
+            // KPF derives the live kernel/ANE layout and rejects unsupported carriers.
             let success = self.terminusBackend.initializeBackend()
             let detail = self.terminusBackend.lastError
                 ?? (success ? "Terminus initialized." : "Terminus initialization did not complete.")
