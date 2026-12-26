@@ -33,8 +33,8 @@ Suggested responsibilities:
 
 - Terminus source is public and documents iOS 27.0–27.2.1, with exact machine/build profile requirements.
 - The upstream project documents kernel R/W and a SpringBoard RemoteCall demo; this does not establish a complete jailbreak chain.
-- Lara's current README still advertises DarkSword-era firmware support. No Terminus adapter, iOS 27 feature compatibility matrix, or hardware validation is present in this repository yet.
-- This branch adds documentation only. No exploit code, device offsets, profile data, app behavior, or build settings have been changed.
+- Lara's current README still advertises DarkSword-era firmware support. A dormant, fail-closed Objective-C adapter boundary exists in `lara/kexploit/terminus_backend.{h,m}`, but there is no linked upstream implementation, exact device profile, iOS 27 feature compatibility matrix, or hardware validation.
+- This branch contains adapter scaffolding and documentation only. It does not vendor upstream exploit code, add device offsets/profile data, or enable any exploit-dependent app behavior.
 
 ## Next engineering milestone
 
