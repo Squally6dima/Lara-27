@@ -119,10 +119,12 @@ static const NSUInteger kMaxWriteValueLowOffsets[3] = {
     0x6aa8, 0x5cc8, 0x4ca0,
 };
 
-_Static_assert(sizeof(vm_statistics64_data_t) == 0x1a0,
-               "24B156 HOST_VM_INFO64 layout changed");
-_Static_assert(HOST_VM_INFO64_COUNT == 0x68,
-               "24B156 HOST_VM_INFO64 count changed");
+// Validate the selected SDK's own HOST_VM_INFO64 type/count pair rather
+// than pinning this app build to one historical SDK layout. The runtime
+// request below uses HOST_VM_INFO64_COUNT and sizeof(vm_statistics64_data_t).
+_Static_assert(sizeof(vm_statistics64_data_t) ==
+                   HOST_VM_INFO64_COUNT * sizeof(natural_t),
+               "HOST_VM_INFO64 type/count mismatch for selected SDK");
 _Static_assert(HOST_EXTMOD_INFO64_COUNT == 0x0c,
                "HOST_EXTMOD_INFO64 count changed");
 
