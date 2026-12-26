@@ -68,7 +68,7 @@ struct SettingsView: View {
                 
                 Section(header: HeaderLabel(text: "Exploit", icon: "ant"),
                         footer: Text(selectedMethod == .hybrid
-                                     ? "Hybrid routes through Terminus. Initialization remains fail-closed until the upstream implementation and exact device/build profile are validated."
+                                     ? "Hybrid uses the upstream FilzaJailed27 Terminus backend on supported iOS 27.0–27.2.1 builds. KPF derives and checks the current kernel/ANE layout. It grants sandbox file access, not root ownership changes."
                                      : "VFS and SBX continue to use Lara's existing legacy backend.")) {
                     Picker("", selection: $selectedMethod) {
                         ForEach(method.allCases, id: \.self) { method in
