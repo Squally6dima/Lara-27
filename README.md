@@ -138,3 +138,18 @@ Important Notes:
 
 <br> 
 <div align="center">a beautiful kexploit ❤️</div>
+
+
+## Terminus backend (experimental scaffold)
+
+A fail-closed optional adapter boundary has been added on the `terminus-research` branch:
+
+- `lara/kexploit/terminus/TerminusBackend.h`
+- `lara/kexploit/terminus/TerminusBackend.m`
+- `docs/TERMINUS_BACKEND_PLAN.md`
+
+**This is not a working iOS 27 exploit integration yet.** The adapter is disabled unless `LARA_ENABLE_TERMINUS` is defined, and this repository does not yet vendor or link Terminus upstream source files, exact device profiles, or its bridging header. The existing DarkSword path and advertised support matrix remain unchanged.
+
+Terminus upstream currently documents iOS 27.0–27.2.1 and exact machine/build profile matching. It is a kernel read/write primitive, not a complete jailbreak or bootstrap. Do not enable the flag or expose existing Lara actions until upstream code is added under its license, the exact target profile is verified, and physical-device read/write/restore plus cleanup tests pass. Unknown profiles must fail closed.
+
+Upstream: https://github.com/Revealer-team/Terminus
