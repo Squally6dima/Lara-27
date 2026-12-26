@@ -82,6 +82,7 @@ struct SettingsView: View {
                     }
                 }
 
+                if selectedMethod != .hybrid {
                 // kernelcache
                 Section {
                     if !mgr.hasOffsets {
@@ -187,6 +188,8 @@ struct SettingsView: View {
                     }
                 }
                 
+                }
+
                 Section(header: HeaderLabel(text: "App", icon: "gearshape"), footer: Text("If keep alive is enabled, the app will continue running even if it is minimized.")) {
                     Toggle("Keep Alive", isOn: $keepAlive)
                         .onChange(of: keepAlive) { _ in
