@@ -78,7 +78,7 @@ struct ContentView: View {
                             .foregroundColor(.red)
                     }
                 }) {
-                    Text("Terminus Kernel R/W")
+                    Text("Terminus Sandbox Access")
                 }
 
                 Button("Initialize Terminus", action: {
@@ -188,7 +188,7 @@ struct ContentView: View {
                 }
             }
         } header: {
-            HeaderLabel(text: "Kernel Read Write", icon: "externaldrive")
+            HeaderLabel(text: "Kernel / File Access", icon: "externaldrive")
         } footer: {
             if isdebugged() {
                 Text("Not available while a debugger is attached.")
