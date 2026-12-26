@@ -108,6 +108,7 @@ struct santanderdirview: View {
     @EnvironmentObject private var nav: santandernav
     @ObservedObject private var clip = santanderclip.shared
     @AppStorage("fmRecursiveSearch") private var recsearch = false
+    @AppStorage("selectedMethod") private var selectedMethod: method = .hybrid
 
     @StateObject private var model: santanderdirmodel
     @State private var query = ""
@@ -191,12 +192,14 @@ struct santanderdirview: View {
                             } label: {
                                 Label("Chmod", systemImage: "lock.open")
                             }
+                            .disabled(selectedMethod == .hybrid)
 
                             Button {
                                 chownitem = entry
                             } label: {
                                 Label("Chown", systemImage: "person.crop.circle")
                             }
+                            .disabled(selectedMethod == .hybrid)
 
                             Button(role: .destructive) {
                                 delitem = entry
@@ -206,7 +209,9 @@ struct santanderdirview: View {
                         }
                     }
                 } footer: {
-                    if !readsbx {
+                    if selectedMethod == .hybrid {
+                        Text("Terminus grants sandbox file access only. It does not provide root privileges or APFS ownership changes.")
+                    } else if !readsbx {
                         Text("This file manager is powered by vfs namecache lookups, not full directory enumeration. It may display inaccurate information.")
                     }
                 }
@@ -361,6 +366,10 @@ struct santanderdirview: View {
         }
         .sheet(item: $chmoditem) { entry in
             santanderchmodsheet(item: entry) { mode in
+                guard selectedMethod != .hybrid else {
+                    msg = santandermsg(title: "Chmod Unavailable", text: "Terminus does not provide APFS ownership or permission changes.")
+                    return
+                }
                 santanderfs.clearImmutableIfPossible(atPath: entry.path)
                 let ok = entry.path.withCString { apfs_mod($0, mode) == 0 }
                 msg = santandermsg(title: "Chmod", text: ok ? "Operation completed." : "Operation failed.")
@@ -368,6 +377,10 @@ struct santanderdirview: View {
         }
         .sheet(item: $chownitem) { entry in
             santanderchownsheet(item: entry) { uid, gid in
+                guard selectedMethod != .hybrid else {
+                    msg = santandermsg(title: "Chown Unavailable", text: "Terminus does not provide APFS ownership or permission changes.")
+                    return
+                }
                 santanderfs.clearImmutableIfPossible(atPath: entry.path)
                 let ok = entry.path.withCString { apfs_own($0, uid, gid) == 0 }
                 msg = santandermsg(title: "Chown", text: ok ? "Operation completed." : "Operation failed.")
