@@ -108,7 +108,7 @@ struct ContentView: View {
                         offsets_init()
                         mgr.run()
                     })
-                    .disabled(mgr.dsready || mgr.dsrunning || isdebugged())
+                    .disabled(mgr.dsready || mgr.dsrunning || isdebugged() || isunsupported())
                 }
 
                 if !mgr.hasOffsets {
@@ -162,7 +162,7 @@ struct ContentView: View {
                             Button("Initialize VFS", action: {
                                 mgr.vfsinit()
                             })
-                            .disabled(!mgr.dsready || mgr.vfsready || mgr.vfsrunning || isdebugged())
+                            .disabled(!mgr.dsready || mgr.vfsready || mgr.vfsrunning || isdebugged() || isunsupported())
                         }
                     }
 
@@ -182,7 +182,7 @@ struct ContentView: View {
                             Button("Escape Sandbox", action: {
                                 mgr.sbxescape()
                             })
-                            .disabled(!mgr.dsready || mgr.sbxready || mgr.sbxrunning || isdebugged())
+                            .disabled(!mgr.dsready || mgr.sbxready || mgr.sbxrunning || isdebugged() || isunsupported())
                         }
                     }
                 }
@@ -198,7 +198,7 @@ struct ContentView: View {
 
     private var RCSection: some View {
         Group {
-            if selectedmethod != .hybrid {
+            if selectedmethod != .hybrid && !isunsupported() {
                 #if !DISABLE_REMOTECALL
             Section {
                 // init remotecall
